@@ -122,7 +122,10 @@ export interface Translation {
   // 设置 - 关于（更新/反馈/文档）
   settingsUpdateChannel: string;
   settingsUpToDate: string;
+  settingsUpdateAvailable: string;
   settingsCheckUpdate: string;
+  settingsAutoCheckUpdate: string;
+  settingsAutoCheckUpdateDesc: string;
   settingsFeedback: string;
   settingsDocs: string;
   settingsAboutTagline: string;
@@ -355,7 +358,10 @@ export const translations: Record<Language, Translation> = {
 
     settingsUpdateChannel: '更新通道',
     settingsUpToDate: '已是最新',
+    settingsUpdateAvailable: '有新版本',
     settingsCheckUpdate: '检查更新',
+    settingsAutoCheckUpdate: '自动检查更新',
+    settingsAutoCheckUpdateDesc: '启动时检查新版本，发现后在右下角提示',
     settingsFeedback: '反馈建议',
     settingsDocs: '使用文档',
     settingsAboutTagline: '面向开发者的多协议调试与数据工具集',
@@ -576,7 +582,10 @@ export const translations: Record<Language, Translation> = {
 
     settingsUpdateChannel: 'Update channel',
     settingsUpToDate: 'Up to date',
+    settingsUpdateAvailable: 'Update available',
     settingsCheckUpdate: 'Check for updates',
+    settingsAutoCheckUpdate: 'Auto-check updates',
+    settingsAutoCheckUpdateDesc: 'Check for new versions on startup and notify at the bottom-right',
     settingsFeedback: 'Feedback',
     settingsDocs: 'Documentation',
     settingsAboutTagline: 'A multi-protocol debugging & data toolkit for developers',
@@ -797,7 +806,10 @@ export const translations: Record<Language, Translation> = {
 
     settingsUpdateChannel: '更新チャネル',
     settingsUpToDate: '最新です',
+    settingsUpdateAvailable: '新バージョンあり',
     settingsCheckUpdate: '更新を確認',
+    settingsAutoCheckUpdate: '自動で更新を確認',
+    settingsAutoCheckUpdateDesc: '起動時に新バージョンを確認し、右下に通知します',
     settingsFeedback: 'フィードバック',
     settingsDocs: 'ドキュメント',
     settingsAboutTagline: '開発者向けマルチプロトコル デバッグ & データツール集',
@@ -1018,7 +1030,10 @@ export const translations: Record<Language, Translation> = {
 
     settingsUpdateChannel: '更新通道',
     settingsUpToDate: '已是最新',
+    settingsUpdateAvailable: '有新版本',
     settingsCheckUpdate: '檢查更新',
+    settingsAutoCheckUpdate: '自動檢查更新',
+    settingsAutoCheckUpdateDesc: '啟動時檢查新版本，發現後在右下角提示',
     settingsFeedback: '回饋建議',
     settingsDocs: '使用文件',
     settingsAboutTagline: '面向開發者的多協議除錯與資料工具集',

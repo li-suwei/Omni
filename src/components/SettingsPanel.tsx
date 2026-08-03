@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { save, open as openDialog } from '@tauri-apps/plugin-dialog';
 import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
-import { check as checkUpdate } from '@tauri-apps/plugin-updater';
-import { relaunch } from '@tauri-apps/plugin-process';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { getVersion } from '@tauri-apps/api/app';
 import {
   X, Globe, Palette, Database, Info, Type, Download, Upload,
   RefreshCw, MessageSquare, FileText, Settings as SettingsIcon,
 } from 'lucide-react';
 import { useSettings, detectLanguage } from '@/contexts/SettingsContext';
+import { useUpdate } from '@/contexts/UpdateContext';
 import type { Language, Theme, FontSize } from '@/lib/i18n';
 import { storage } from '@/lib/storage';
 import type { AppBackup } from '@/lib/storage';
@@ -55,16 +55,12 @@ const APP_VERSION = '1.0.0';
 
 export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   const { settings, updateSetting, t } = useSettings();
+  const { updateInfo, downloadPct, checking, dismissed, check, downloadAndInstall, dismiss } = useUpdate();
   const [activeTab, setActiveTab] = useState<Tab>('general');
   const [pendingBackup, setPendingBackup] = useState<AppBackup | null>(null);
 
-  // 检查更新
-  type UpdateInfo = NonNullable<Awaited<ReturnType<typeof checkUpdate>>>;
+  // 版本号
   const [appVersion, setAppVersion] = useState(APP_VERSION);
-  const [checking, setChecking] = useState(false);
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [downloadPct, setDownloadPct] = useState<number | null>(null);
-  const downloadedBytesRef = useRef(0);
 
   // 防止背景滚动
   useEffect(() => {
@@ -228,45 +224,9 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   };
 
   // 关于页预留功能
-  const handleReserved = () => toast.info(t.settingsComingSoon);
-
-  // 检查更新
-  const handleCheckUpdate = async () => {
-    if (checking) return;
-    setChecking(true);
-    try {
-      const update = await checkUpdate();
-      if (update) {
-        setUpdateInfo(update);
-      } else {
-        toast.success(t.settingsUpToDate);
-      }
-    } catch {
-      toast.error(t.settingsCheckUpdateFail);
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  // 确认下载并安装更新
-  const handleConfirmUpdate = async () => {
-    if (!updateInfo) return;
-    setDownloadPct(0);
-    downloadedBytesRef.current = 0;
-    try {
-      await updateInfo.downloadAndInstall((event) => {
-        if (event.event === 'Started') {
-          downloadedBytesRef.current = 0;
-        } else if (event.event === 'Progress') {
-          downloadedBytesRef.current += event.data.chunkLength;
-        }
-      });
-      toast.info(t.settingsRestarting);
-      await relaunch();
-    } catch {
-      toast.error(t.settingsCheckUpdateFail);
-      setDownloadPct(null);
-    }
+  // 用系统默认浏览器打开外链
+  const openExternal = (url: string) => {
+    openUrl(url).catch(() => toast.error(t.error));
   };
 
   const renderAbout = () => (
@@ -279,19 +239,73 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
       <div className="bg-secondary border border-border rounded-xl px-1 py-1.5">
         <div className="flex justify-between items-center px-3.5 py-2.5 text-[13px]">
           <span className="text-muted-foreground">{t.version}</span>
-          <span className="text-foreground font-mono">{appVersion}</span>
-        </div>
-        <div className="flex justify-between items-center px-3.5 py-2.5 text-[13px] border-t border-border/60">
-          <span className="text-muted-foreground">{t.settingsUpdateChannel}</span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            {t.settingsUpToDate}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-foreground font-mono">{appVersion}</span>
+            {updateInfo ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                {t.settingsUpdateAvailable}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                {t.settingsUpToDate}
+              </span>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* 发现新版本：内联卡片，不再弹窗 */}
+      {updateInfo && !dismissed && (
+        <div className="mt-3 rounded-xl border border-primary/40 bg-primary/[0.06] p-3.5 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-primary">
+              <Download className="w-4 h-4 flex-shrink-0" />
+              <span className="truncate">{t.settingsNewVersionAvailable.replace('{version}', updateInfo.version)}</span>
+            </div>
+            {downloadPct === null && (
+              <button
+                onClick={dismiss}
+                aria-label={t.close}
+                className="w-6 h-6 -mt-0.5 -mr-0.5 rounded-md text-muted-foreground/70 grid place-items-center transition-all hover:text-foreground hover:bg-accent flex-shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {updateInfo.body && (
+            <div className="mt-2 max-h-32 overflow-auto text-[11.5px] whitespace-pre-wrap font-mono text-muted-foreground rounded-lg bg-secondary/60 p-2.5 border border-border/60 [scrollbar-width:thin]">
+              {updateInfo.body}
+            </div>
+          )}
+          {downloadPct !== null ? (
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-1.5 text-[11px] text-muted-foreground">
+                <span>{t.settingsDownloading.replace('{pct}', String(downloadPct))}</span>
+                <span className="font-mono text-primary">{downloadPct}%</span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden border border-border">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-150 ease-out"
+                  style={{ width: `${downloadPct}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={downloadAndInstall}
+              className="mt-3 w-full flex items-center justify-center gap-2 p-2 rounded-[10px] bg-primary text-primary-foreground text-[13px] font-semibold transition-all hover:bg-primary/90"
+            >
+              <Download className="w-[15px] h-[15px]" />
+              {t.settingsDownloadInstall}
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex gap-2.5 mt-4">
         <button
-          onClick={handleCheckUpdate}
+          onClick={() => check()}
           disabled={checking}
           className="flex-1 flex items-center justify-center gap-2 p-2.5 rounded-[10px] bg-secondary border border-border text-foreground text-[13px] font-medium transition-all hover:border-primary/35 hover:text-primary disabled:opacity-60 disabled:cursor-not-allowed"
         >
@@ -299,14 +313,14 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           {t.settingsCheckUpdate}
         </button>
         <button
-          onClick={handleReserved}
+          onClick={() => openExternal('https://github.com/li-suwei/omni/issues')}
           className="flex-1 flex items-center justify-center gap-2 p-2.5 rounded-[10px] bg-secondary border border-border text-foreground text-[13px] font-medium transition-all hover:border-primary/35 hover:text-primary"
         >
           <MessageSquare className="w-[15px] h-[15px]" />
           {t.settingsFeedback}
         </button>
         <button
-          onClick={handleReserved}
+          onClick={() => openExternal('https://github.com/li-suwei/omni/blob/master/README.md')}
           className="flex-1 flex items-center justify-center gap-2 p-2.5 rounded-[10px] bg-secondary border border-border text-foreground text-[13px] font-medium transition-all hover:border-primary/35 hover:text-primary"
         >
           <FileText className="w-[15px] h-[15px]" />
@@ -357,8 +371,8 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
 
         {/* 主区域 */}
         <main className="flex flex-col min-h-0">
-          <header className="flex items-center justify-between px-6 pt-[18px] pb-4">
-            <div>
+          <header data-tauri-drag-region className="flex items-center justify-between px-6 pt-[18px] pb-4 select-none">
+            <div data-tauri-drag-region>
               <h2 className="text-base font-semibold tracking-[0.01em] text-foreground">{titles[activeTab][0]}</h2>
               <div className="text-xs text-muted-foreground mt-[3px]">{titles[activeTab][1]}</div>
             </div>
@@ -434,6 +448,33 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                       <span
                         className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
                           settings.autoDetectLanguage
+                            ? 'left-5 bg-primary shadow-[0_0_8px_-1px_var(--primary)]'
+                            : 'left-0.5 bg-muted-foreground'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between px-[14px] py-3 bg-secondary border border-border rounded-[11px]">
+                    <div>
+                      <div className="text-[13px] font-semibold text-foreground">{t.settingsAutoCheckUpdate}</div>
+                      <div className="text-xs text-muted-foreground/70 mt-0.5">{t.settingsAutoCheckUpdateDesc}</div>
+                    </div>
+                    <button
+                      role="switch"
+                      aria-checked={settings.autoCheckUpdate}
+                      onClick={() => updateSetting('autoCheckUpdate', !settings.autoCheckUpdate)}
+                      className={`relative w-10 h-[22px] rounded-full border transition-all flex-shrink-0 ${
+                        settings.autoCheckUpdate
+                          ? 'bg-primary/10 border-primary/35'
+                          : 'bg-accent border-border'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                          settings.autoCheckUpdate
                             ? 'left-5 bg-primary shadow-[0_0_8px_-1px_var(--primary)]'
                             : 'left-0.5 bg-muted-foreground'
                         }`}
@@ -543,7 +584,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
 
       {/* 导入覆盖确认 */}
       <AlertDialog open={pendingBackup !== null} onOpenChange={(open: boolean) => { if (!open) setPendingBackup(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent data-tauri-drag-region>
           <AlertDialogHeader>
             <AlertDialogTitle>{t.settingsImportConfirmTitle}</AlertDialogTitle>
             <AlertDialogDescription>{t.settingsImportConfirmDesc}</AlertDialogDescription>
@@ -557,40 +598,6 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 发现新版本，下载并安装 */}
-      <AlertDialog
-        open={updateInfo !== null}
-        onOpenChange={(open: boolean) => { if (!open && downloadPct === null) setUpdateInfo(null); }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t.settingsNewVersionAvailable.replace('{version}', updateInfo?.version ?? '')}
-            </AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div>
-                <p className="mb-2">{t.settingsUpdateNotes}</p>
-                <div className="max-h-48 overflow-auto text-[12px] whitespace-pre-wrap font-mono text-muted-foreground">
-                  {updateInfo?.body || ''}
-                </div>
-                {downloadPct !== null && (
-                  <p className="mt-3 text-primary">{t.settingsDownloading.replace('{pct}', String(downloadPct))}</p>
-                )}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={downloadPct !== null}>{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmUpdate}
-              disabled={downloadPct !== null}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
-            >
-              {t.settingsDownloadInstall}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

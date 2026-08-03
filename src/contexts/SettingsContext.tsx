@@ -15,6 +15,7 @@ export interface Settings {
   autoSave: boolean;
   pageSize: number;
   autoDetectLanguage: boolean;
+  autoCheckUpdate: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +25,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoSave: true,
   pageSize: 500,
   autoDetectLanguage: true,
+  autoCheckUpdate: true,
 };
 
 const STORAGE_KEY = 'toolbox_settings';
@@ -31,6 +33,7 @@ const STORAGE_KEY = 'toolbox_settings';
 interface SettingsContextType {
   settings: Settings;
   t: Translation;
+  loaded: boolean;
   updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   resetSettings: () => void;
 }
@@ -155,7 +158,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <SettingsContext.Provider value={{ settings, t, updateSetting, resetSettings }}>
+    <SettingsContext.Provider value={{ settings, t, loaded, updateSetting, resetSettings }}>
       {children}
     </SettingsContext.Provider>
   );

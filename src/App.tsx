@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { SettingsProvider } from './contexts/SettingsContext';
+import { UpdateProvider } from './contexts/UpdateContext';
 import { ConnectionProvider } from './contexts/ConnectionContext';
 import { MqttProvider } from './contexts/MqttContext';
 import { KafkaProvider } from './contexts/KafkaContext';
 import { ToolNav } from './components/ToolNav';
 import type { ToolId } from './components/ToolNav';
 import { SettingsPanel } from './components/SettingsPanel';
+import { AutoUpdater } from './components/AutoUpdater';
 import { TitleBar } from './components/TitleBar';
 import AppInitializer from './components/AppInitializer';
 import { RedisTool } from './components/RedisTool';
@@ -45,6 +47,7 @@ function AppContent() {
         <main className="flex-1 flex flex-col overflow-hidden">{renderTool()}</main>
       </div>
       <SettingsPanel open={showSettings} onClose={() => setShowSettings(false)} />
+      <AutoUpdater />
     </div>
   );
 }
@@ -52,6 +55,7 @@ function AppContent() {
 export default function App() {
   return (
     <SettingsProvider>
+      <UpdateProvider>
       <ConnectionProvider>
         <MqttProvider>
           <KafkaProvider>
@@ -62,6 +66,7 @@ export default function App() {
           </KafkaProvider>
         </MqttProvider>
       </ConnectionProvider>
+      </UpdateProvider>
     </SettingsProvider>
   );
 }
