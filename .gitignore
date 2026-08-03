@@ -172,5 +172,6 @@ src-tauri/target/
 src-tauri/gen/schemas/
 .claude/
 .npmrc
+.github/workflows/release.yml
 
 

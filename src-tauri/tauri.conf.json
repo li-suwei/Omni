@@ -45,7 +45,7 @@
     },
     "updater": {
       "active": true,
-      "endpoints": ["https://releases.example.com/omni/latest.json"],
+      "endpoints": ["https://github.com/li-suwei/omni/releases/latest/download/latest.json"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4MUVGRjFENkY1MUVFQzIKUldUQzdsRnZIZjhlK0d3bGJrTkUwdzVYVGVkakllTWhWL2ZaM0MxQlN6ekJkMEVvNXJpb1d3MkYK",
       "windows": {
         "installMode": "passive"
