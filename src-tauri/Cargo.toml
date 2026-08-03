@@ -1,0 +1,68 @@
+[package]
+name = "omni"
+version = "1.0.0"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "omni_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+async-trait = "0.1"
+thiserror = "1"
+log = "0.4"
+env_logger = "0.11"
+
+# Redis
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager", "aio"] }
+
+# MQTT
+rumqttc = "0.24"
+
+# Kafka
+rdkafka = { version = "0.36", features = ["cmake-build", "libz", "zstd"] }
+# 直接依赖 rdkafka-sys 仅为了开启本地新增的 `snappy` feature（rdkafka 上游没暴露这个 feature）。
+# 配合下方 [patch.crates-io] 指向本地 vendor/rdkafka-sys（已 patch build.rs 编译 vendored libsnappy）。
+rdkafka-sys = { version = "4.10", features = ["snappy"] }
+
+# SSL/TLS
+native-tls = "0.2"
+tokio-native-tls = "0.3"
+
+# Utils
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+url = "2"
+
+# Stream proxy (RTMP -> FLV via pure-Rust rtmp-rs pull client, served over local HTTP)
+axum = "0.7"
+tower-http = { version = "0.6", features = ["cors"] }
+tokio-stream = "0.1"
+bytes = "1"
+rtmp-rs = "0.5"
+reqwest = { version = "0.12", features = ["stream"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+# 本地 patch：去掉 zstd-sys 默认 feature 里的 bindgen（需要 libclang），
+# 改用预生成绑定，这样在无 libclang 的 Windows 环境也能编译 zstd 支持。
+# rdkafka-sys 指向本地副本，其 build.rs 已加 snappy 支持（现场编译 vendored Google snappy）。
+[patch.crates-io]
+zstd-sys = { path = "vendor/zstd-sys" }
+rdkafka-sys = { path = "vendor/rdkafka-sys" }
